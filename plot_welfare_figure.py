@@ -1,8 +1,7 @@
 """
-Plotting utilities for thesis Figure 2.
+Plot welfare decomposition figures.
 
-Uses the core solver in screening_model.py. For numbers only (no matplotlib),
-import screening_model directly.
+Requires screening_model.py. For numbers only (no matplotlib), import screening_model directly.
 """
 
 from __future__ import annotations
@@ -34,7 +33,7 @@ from dataclasses import dataclass
 
 @dataclass
 class PlotStyle:
-    """Visual tuning for Figure 2. Increase fill_alpha_* for stronger shading."""
+    """Visual options for welfare panels. Increase fill_alpha_* for stronger shading."""
 
     fill_alpha_green: float = 0.42
     fill_alpha_red: float = 0.38
@@ -300,13 +299,17 @@ def default_figure2_specs(tau: float = 0.5, k: float = 1.0) -> list[dict]:
 
 
 if __name__ == "__main__":
-    import os
-
-    tex_bin = "/Library/TeX/texbin"
-    if tex_bin not in os.environ.get("PATH", ""):
-        os.environ["PATH"] = tex_bin + os.pathsep + os.environ.get("PATH", "")
-
-    style = PlotStyle(fill_alpha_green=0.48, fill_alpha_red=0.44, label_fontsize=12,
-                      as_pi_linewidth=0.85, as_pi_alpha=0.5)
-    plot_figure2_panels(default_figure2_specs(), save_path="output1.png", use_tex=True, style=style)
+    style = PlotStyle(
+        fill_alpha_green=0.48,
+        fill_alpha_red=0.44,
+        label_fontsize=12,
+        as_pi_linewidth=0.85,
+        as_pi_alpha=0.5,
+    )
+    plot_figure2_panels(
+        default_figure2_specs(),
+        save_path="output1.png",
+        use_tex=True,
+        style=style,
+    )
     print("Saved output1.png")
