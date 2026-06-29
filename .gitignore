@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Generated figures (run plot_welfare_figure.py to recreate)
+*.png
+*.jpg
+*.jpeg
+
+# OS
+.DS_Store
