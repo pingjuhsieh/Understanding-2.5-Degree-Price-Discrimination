@@ -1,42 +1,34 @@
 """
-Plot welfare decomposition figures.
+Draw a single welfare-decomposition panel.
 
-Requires screening_model.py. For numbers only (no matplotlib), import screening_model directly.
+This module handles visualization only. Pass in a ModelResults object from
+screening_model; it does not run the solver or assemble multi-panel layouts.
+
+    from screening_model import analyze, ModelSettings
+    from plot_welfare_figure import PlotStyle, configure_plotting, draw_welfare_panel
+
+    result = analyze(prior="uniform", signal="gaussian", settings=ModelSettings())
+    fig, ax = plt.subplots()
+    configure_plotting(use_tex=False)
+    draw_welfare_panel(ax, result, title="Uniform + Gaussian")
 """
 
 from __future__ import annotations
 
-from typing import Literal, Optional, Sequence
+from dataclasses import dataclass
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from screening_model import (
-    ModelResults,
-    ModelSettings,
-    beta_prior,
-    binary_signal,
-    gaussian_signal,
-    run_model,
-    uniform_prior,
-)
-
-SignalType = Literal["continuous", "discrete"]
-
-
-# ---------------------------------------------------------------------------
-# Plot styling
-# ---------------------------------------------------------------------------
-
-from dataclasses import dataclass
+from screening_model import ModelResults
 
 
 @dataclass
 class PlotStyle:
-    """Visual options for welfare panels. Increase fill_alpha_* for stronger shading."""
+    """Colors and line weights for one welfare panel."""
 
-    fill_alpha_green: float = 0.42
-    fill_alpha_red: float = 0.38
+    fill_alpha_green: float = 0.48
+    fill_alpha_red: float = 0.44
     fill_color_green: str = "green"
     fill_color_red: str = "red"
     welfare_linewidth: float = 2.4
@@ -48,68 +40,25 @@ class PlotStyle:
     y_margin_top: float = 1.22
 
 
-DEFAULT_PLOT_STYLE = PlotStyle()
+DEFAULT_STYLE = PlotStyle()
 
 
-# Backward-compatible aliases
-continuous_normal_noise = gaussian_signal
-discrete_binary_signal = binary_signal
+def configure_plotting(*, use_tex: bool = True) -> None:
+    """Set matplotlib defaults for thesis-style labels."""
+    if use_tex:
+        plt.rcParams.update({
+            "text.usetex": True,
+            "font.family": "serif",
+            "font.serif": ["Computer Modern Roman"],
+            "font.size": 11,
+            "text.latex.preamble": r"\usepackage{amsmath}\usepackage{amssymb}",
+        })
+    else:
+        plt.rcParams.update({"text.usetex": False, "font.size": 11})
 
 
-@dataclass
-class SimulationResult:
-    """Adapter so plotting code can use screening_model output."""
-
-    theta: np.ndarray
-    theta_0: float
-    W_phi: np.ndarray
-    E_W_sigma: np.ndarray
-    AS_phi: np.ndarray
-    E_AS_sigma: np.ndarray
-    Pi_phi: np.ndarray
-    E_Pi_sigma: np.ndarray
-    config: ModelSettings
-
-    @classmethod
-    def from_model_results(cls, res: ModelResults) -> SimulationResult:
-        return cls(
-            theta=res.theta,
-            theta_0=res.shutdown_threshold,
-            W_phi=res.w_baseline,
-            E_W_sigma=res.w_signal,
-            AS_phi=res.as_baseline,
-            E_AS_sigma=res.as_signal,
-            Pi_phi=res.pi_baseline,
-            E_Pi_sigma=res.pi_signal,
-            config=res.settings,
-        )
-
-
-def run_simulation(
-    prior_func,
-    likelihood_func,
-    signal_type: SignalType = "continuous",
-    s_nodes: Optional[Sequence[float]] = None,
-    config: Optional[ModelSettings] = None,
-    **prior_kwargs,
-) -> SimulationResult:
-    """Run model and return plotting-friendly result object."""
-    res = run_model(
-        prior_func,
-        likelihood_func,
-        signal_type=signal_type,
-        s_nodes=s_nodes,
-        settings=config,
-        prior_kwargs=prior_kwargs,
-    )
-    return SimulationResult.from_model_results(res)
-
-
-# Legacy name
-ModelConfig = ModelSettings
-
-
-def _region_label_xy(theta, y_lo, y_hi, region, th_l, th_u, max_y):
+def _label_xy(theta, y_lo, y_hi, region, th_l, th_u, max_y):
+    """Place Dividend / Penalty text near the largest shaded band."""
     gap = np.abs(y_hi - y_lo)
     if region == "dividend":
         mask = (y_hi > y_lo + 1e-12) & (theta <= th_l + 0.45 * (th_u - th_l))
@@ -143,35 +92,73 @@ def _region_label_xy(theta, y_lo, y_hi, region, th_l, th_u, max_y):
     return x, y
 
 
-def _style_panel(ax, res, panel_title, show_ylabel, th_l, th_u, style=DEFAULT_PLOT_STYLE):
-    theta = res.theta
-    W_phi, E_W = res.W_phi, res.E_W_sigma
-    AS_phi, E_AS = res.AS_phi, res.E_AS_sigma
-    Pi_phi, E_Pi = res.Pi_phi, res.E_Pi_sigma
-    theta_0 = res.theta_0
-    max_y = max(np.max(W_phi), np.max(E_W), np.max(Pi_phi), np.max(E_Pi))
+def draw_welfare_panel(
+    ax,
+    result: ModelResults,
+    title: str,
+    *,
+    show_ylabel: bool = True,
+    th_l: float | None = None,
+    th_u: float | None = None,
+    style: PlotStyle = DEFAULT_STYLE,
+    use_tex: bool = True,
+):
+    """
+    Draw one welfare-decomposition panel on the given axes.
+
+    Layers (bottom to top):
+      1. Green / red fill — expansion dividend / variance penalty
+      2. Thin blue & red lines — virtual agent surplus & profit (solid=baseline, dashed=expected)
+      3. Bold black lines — total welfare W^phi (solid) and E[W^sigma|theta] (dashed)
+    """
+    theta = result.theta
+    w_base = result.w_baseline
+    w_exp = result.w_signal
+    as_base = result.as_baseline
+    as_exp = result.as_signal
+    pi_base = result.pi_baseline
+    pi_exp = result.pi_signal
+    theta_0 = result.shutdown_threshold
+
+    th_l = result.settings.theta_lower if th_l is None else th_l
+    th_u = result.settings.theta_upper if th_u is None else th_u
+    max_y = max(np.max(w_base), np.max(w_exp), np.max(pi_base), np.max(pi_exp))
 
     ax.fill_between(
-        theta, W_phi, E_W, where=(E_W > W_phi), interpolate=True,
+        theta, w_base, w_exp, where=(w_exp > w_base), interpolate=True,
         color=style.fill_color_green, alpha=style.fill_alpha_green, zorder=1,
     )
     ax.fill_between(
-        theta, W_phi, E_W, where=(E_W <= W_phi), interpolate=True,
+        theta, w_base, w_exp, where=(w_exp <= w_base), interpolate=True,
         color=style.fill_color_red, alpha=style.fill_alpha_red, zorder=1,
     )
 
-    line_as, = ax.plot(theta, AS_phi, color="steelblue", linewidth=style.as_pi_linewidth,
-                       alpha=style.as_pi_alpha, zorder=2)
-    ax.plot(theta, E_AS, color="steelblue", linewidth=style.as_pi_linewidth,
-            alpha=style.as_pi_alpha, linestyle="--", zorder=2)
-    line_pi, = ax.plot(theta, Pi_phi, color="firebrick", linewidth=style.as_pi_linewidth,
-                       alpha=style.as_pi_alpha, zorder=2)
-    ax.plot(theta, E_Pi, color="firebrick", linewidth=style.as_pi_linewidth,
-            alpha=style.as_pi_alpha, linestyle="--", zorder=2)
+    line_as, = ax.plot(
+        theta, as_base, color="steelblue",
+        linewidth=style.as_pi_linewidth, alpha=style.as_pi_alpha, zorder=2,
+    )
+    ax.plot(
+        theta, as_exp, color="steelblue",
+        linewidth=style.as_pi_linewidth, alpha=style.as_pi_alpha,
+        linestyle="--", zorder=2,
+    )
+    line_pi, = ax.plot(
+        theta, pi_base, color="firebrick",
+        linewidth=style.as_pi_linewidth, alpha=style.as_pi_alpha, zorder=2,
+    )
+    ax.plot(
+        theta, pi_exp, color="firebrick",
+        linewidth=style.as_pi_linewidth, alpha=style.as_pi_alpha,
+        linestyle="--", zorder=2,
+    )
 
-    line_w_base, = ax.plot(theta, W_phi, color="black", linewidth=style.welfare_linewidth, zorder=4)
-    line_w_exp, = ax.plot(theta, E_W, color="black", linewidth=style.welfare_linewidth,
-                          linestyle="--", zorder=4)
+    line_w_base, = ax.plot(
+        theta, w_base, color="black", linewidth=style.welfare_linewidth, zorder=4,
+    )
+    line_w_exp, = ax.plot(
+        theta, w_exp, color="black", linewidth=style.welfare_linewidth,
+        linestyle="--", zorder=4,
+    )
 
     ax.set_xlim(th_l, th_u + 0.04)
     ax.set_ylim(-0.02, max_y * style.y_margin_top)
@@ -179,137 +166,40 @@ def _style_panel(ax, res, panel_title, show_ylabel, th_l, th_u, style=DEFAULT_PL
     ax.spines["right"].set_visible(False)
     ax.set_yticks([])
     ax.set_xticks([th_l, theta_0, th_u])
-    ax.set_xticklabels(
-        [rf"$\underline{{\theta}}$", rf"$\theta_0\approx{theta_0:.2f}$", rf"$\bar{{\theta}}$"],
-        fontsize=style.axis_fontsize,
-    )
+
+    if use_tex:
+        xticklabels = [
+            rf"$\underline{{\theta}}$",
+            rf"$\theta_0\approx{theta_0:.2f}$",
+            rf"$\bar{{\theta}}$",
+        ]
+        div_label, pen_label = r"\textbf{Dividend}", r"\textbf{Penalty}"
+    else:
+        xticklabels = [
+            r"$\theta_{\min}$",
+            rf"$\theta_0 \approx {theta_0:.2f}$",
+            r"$\theta_{\max}$",
+        ]
+        div_label, pen_label = "Dividend", "Penalty"
+
+    ax.set_xticklabels(xticklabels, fontsize=style.axis_fontsize)
     ax.set_xlabel(r"Type $\theta$", fontsize=style.axis_fontsize)
     if show_ylabel:
         ax.set_ylabel(r"Virtual payoffs", fontsize=style.axis_fontsize)
-    ax.set_title(panel_title, fontsize=style.title_fontsize, loc="left")
+    ax.set_title(title, fontsize=style.title_fontsize, loc="left")
 
     for v in [th_l, theta_0, th_u]:
         ax.axvline(v, color="gray", linestyle=":", linewidth=1.0, zorder=0)
 
-    div_x, div_y = _region_label_xy(theta, W_phi, E_W, "dividend", th_l, th_u, max_y)
-    pen_x, pen_y = _region_label_xy(theta, E_W, W_phi, "penalty", th_l, th_u, max_y)
-    ax.text(div_x, div_y, r"\textbf{Dividend}", color="darkgreen", fontsize=style.label_fontsize,
-            ha="center", va="center", zorder=5)
-    ax.text(pen_x, pen_y, r"\textbf{Penalty}", color="darkred", fontsize=style.label_fontsize,
-            ha="center", va="bottom", zorder=5)
+    div_x, div_y = _label_xy(theta, w_base, w_exp, "dividend", th_l, th_u, max_y)
+    pen_x, pen_y = _label_xy(theta, w_exp, w_base, "penalty", th_l, th_u, max_y)
+    ax.text(
+        div_x, div_y, div_label, color="darkgreen",
+        fontsize=style.label_fontsize, ha="center", va="center", zorder=5,
+    )
+    ax.text(
+        pen_x, pen_y, pen_label, color="darkred",
+        fontsize=style.label_fontsize, ha="center", va="bottom", zorder=5,
+    )
 
     return line_w_base, line_w_exp, line_as, line_pi
-
-
-def plot_figure2_panels(
-    panel_specs: Sequence[dict],
-    *,
-    figsize: tuple = (13, 14),
-    save_path: Optional[str] = "output1.png",
-    use_tex: bool = True,
-    style: PlotStyle = DEFAULT_PLOT_STYLE,
-) -> plt.Figure:
-    if use_tex:
-        plt.rcParams.update({
-            "text.usetex": True,
-            "font.family": "serif",
-            "font.serif": ["Computer Modern Roman"],
-            "font.size": 11,
-            "text.latex.preamble": r"\usepackage{amsmath}\usepackage{amssymb}",
-        })
-    else:
-        plt.rcParams.update({"text.usetex": False, "font.size": 11})
-
-    n_rows = len(panel_specs) // 2
-    fig, axs = plt.subplots(n_rows, 2, figsize=figsize)
-    axs = np.atleast_2d(axs)
-
-    th_l = panel_specs[0].get("config", ModelSettings()).theta_lower
-    th_u = panel_specs[0].get("config", ModelSettings()).theta_upper
-
-    legend_handles = None
-    for i, spec in enumerate(panel_specs):
-        row, col = divmod(i, 2)
-        res = run_simulation(
-            spec["prior_func"],
-            spec["likelihood_func"],
-            signal_type=spec["signal_type"],
-            s_nodes=spec.get("s_nodes"),
-            config=spec.get("config", ModelSettings()),
-            **spec.get("prior_kwargs", {}),
-        )
-        legend_handles = _style_panel(
-            axs[row, col], res, spec["title"], col == 0, th_l, th_u, style
-        )
-
-    fig.legend(
-        legend_handles,
-        [
-            r"Baseline welfare $W^\phi$",
-            r"Expected welfare $\mathbb{E}[W^\sigma]$",
-            r"Baseline $\widetilde{AS}^\phi$",
-            r"Baseline $\widetilde{\Pi}^\phi$",
-        ],
-        loc="lower center", ncol=4, fontsize=11, frameon=False, bbox_to_anchor=(0.5, -0.01),
-    )
-    plt.tight_layout()
-    plt.subplots_adjust(bottom=0.06, hspace=0.38, wspace=0.22)
-    if save_path:
-        fig.savefig(save_path, dpi=200, bbox_inches="tight")
-    return fig
-
-
-def default_figure2_specs(tau: float = 0.5, k: float = 1.0) -> list[dict]:
-    base = ModelSettings(k=k, tau=tau)
-
-    def spec(prior_func, prior_label, prior_kwargs, signal_type, signal_label, s_nodes=None):
-        return {
-            "prior_func": prior_func,
-            "prior_kwargs": prior_kwargs,
-            "likelihood_func": gaussian_signal if signal_type == "continuous" else binary_signal,
-            "signal_type": signal_type,
-            "s_nodes": s_nodes,
-            "config": ModelSettings(
-                k=base.k, tau=base.tau,
-                theta_lower=base.theta_lower, theta_upper=base.theta_upper,
-            ),
-            "title": rf"{prior_label} + {signal_label}",
-        }
-
-    rows = [
-        ("Uniform", uniform_prior, {}),
-        (r"Beta$(8,2)$", beta_prior, {"a": 8, "b": 2}),
-        (r"Beta$(2,8)$", beta_prior, {"a": 2, "b": 8}),
-    ]
-    cols = [
-        ("continuous normal ($\\tau=0.5$)", "continuous", None),
-        ("discrete binary", "discrete", [0, 1]),
-    ]
-
-    panels, idx = [], 0
-    for prior_label, prior_func, pkw in rows:
-        for signal_label, signal_type, s_nodes in cols:
-            letter = "abcdef"[idx]
-            panels.append({
-                **spec(prior_func, prior_label, pkw, signal_type, signal_label, s_nodes),
-                "title": rf"({letter}) {prior_label} prior, {signal_label}",
-            })
-            idx += 1
-    return panels
-
-
-if __name__ == "__main__":
-    style = PlotStyle(
-        fill_alpha_green=0.48,
-        fill_alpha_red=0.44,
-        label_fontsize=12,
-        as_pi_linewidth=0.85,
-        as_pi_alpha=0.5,
-    )
-    plot_figure2_panels(
-        default_figure2_specs(),
-        save_path="output1.png",
-        use_tex=True,
-        style=style,
-    )
-    print("Saved output1.png")

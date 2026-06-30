@@ -7,7 +7,7 @@ venv/
 # Jupyter
 .ipynb_checkpoints/
 
-# Generated figures (run plot_welfare_figure.py to recreate)
+# Generated figures (run demo.py or figure2.py to recreate)
 *.png
 *.jpg
 *.jpeg
