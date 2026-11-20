@@ -1,0 +1,8 @@
+uniform[0,1] gaussian	max_d2log=-2.511542e-05	share_concave=1.0000	mass=1.000
+uniform[0,1] gaussian τ=0.08	max_d2log=-9.810711e-04	share_concave=1.0000	mass=0.587
+uniform[0.6,1] gaussian	max_d2log=-4.016056e-06	share_concave=1.0000	mass=1.000
+uniform[0,1] binary	max_d2log=-6.311726e-06	share_concave=1.0000	mass=1.000
+Beta(8,2) gaussian	max_d2log=-1.803102e-04	share_concave=1.0000	mass=0.949
+Beta(8,2) binary	max_d2log=-1.695315e-04	share_concave=1.0000	mass=0.957
+Beta(2,8) gaussian	max_d2log=-1.803102e-04	share_concave=1.0000	mass=0.949
+Beta(2,8) binary	max_d2log=-1.695315e-04	share_concave=1.0000	mass=0.957

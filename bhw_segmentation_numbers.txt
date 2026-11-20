@@ -1,0 +1,18 @@
+Market Uniform[0,1], cost quadratic k=1
+                                           W         U        Pi
+No segmentation                      0.12500   0.04167   0.08333
+Consumer-optimal, closed form        0.14815   0.05556   0.09259
+Consumer-optimal, numeric            0.14815   0.05556   0.09259
+First degree                         0.16667   0.00000   0.16667
+exact: none 1/8=0.12500 1/24=0.04167 1/12=0.08333; optimum 4/27=0.14815 1/18=0.05556 5/54=0.09259
+gains: dW=+0.02315 (5/216=0.02315)  dU=+0.01389 (1/72=0.01389)  dPi=+0.00926 (1/108=0.00926)
+max |h_closed - h_numeric| = 2.38e-03,  min slack = 0.00e+00
+lower endpoints G: atom at lo = 0.0001, density on (0,2/3) = 1.5000 (theory 3/2), mass above 2/3 = 1.71e-15
+mixture check sup|mix - f*| on [0.05,0.95] = 7.49e-03
+
+Market / cost                                       dW        dU       dPi  closed-vs-numeric dU
+Beta(2,2), quadratic k=1                      +0.01796  +0.01066  +0.00730  2.5e-07
+N(0.5,0.2^2) on [0,1], quadratic k=1          +0.01434  +0.00851  +0.00583  5.5e-07
+Uniform[0.6,1], quadratic k=1                 +0.00287  +0.00056  +0.00231  1.2e-06
+Uniform[0,1], isoelastic gamma=3              +0.04174  +0.02981  +0.01193  3.1e-06
+bimodal (not log-concave), quadratic k=1      +0.02653  +0.01669  +0.00984  dilution used: True

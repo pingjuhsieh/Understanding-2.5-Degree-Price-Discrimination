@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Thesis Figure 2: 3×2 welfare decomposition panels.
+Paper figure fig:welfare_4panel, saved as output1.png.
 
-Runs the solver for six prior/signal combinations and arranges them with
-plot_welfare_figure.draw_welfare_panel.
+Six welfare-decomposition panels (uniform, Beta(8,2), Beta(2,8); normal and
+binary). Each panel is drawn by decomposition_panel.draw_welfare_panel.
 
-    python3 figure2.py
-    python3 figure2.py --tau 0.9 --k 0.7 --no-tex
+    python3 fig_decomposition.py
+    python3 fig_decomposition.py --tau 0.9 --k 0.7 --no-tex
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from typing import Optional, Sequence
 import matplotlib.pyplot as plt
 import numpy as np
 
-from plot_welfare_figure import (
+from decomposition_panel import (
     DEFAULT_STYLE,
     PlotStyle,
     configure_plotting,
@@ -64,15 +64,16 @@ def default_panel_specs(*, tau: float = 0.5, k: float = 1.0) -> list[dict]:
     ]
 
     panels = []
-    for letter, (prior_label, prior, pkw) in zip("abcdef", priors):
+    letters = iter("abcdef")
+    for prior_label, prior, pkw in priors:
         for signal_label, signal_type, s_nodes in signals:
             spec = _spec(prior, prior_label, pkw, signal_type, signal_label, s_nodes)
-            spec["title"] = rf"({letter}) {spec['title']}"
+            spec["title"] = rf"({next(letters)}) {spec['title']}"
             panels.append(spec)
     return panels
 
 
-def plot_figure2(
+def plot_decomposition(
     panel_specs: Sequence[dict],
     *,
     figsize: tuple[float, float] = (13, 14),
@@ -110,10 +111,10 @@ def plot_figure2(
     fig.legend(
         legend_handles,
         [
-            r"Baseline welfare $W^\phi$",
-            r"Expected welfare $\mathbb{E}[W^\sigma]$",
-            r"Baseline $\widetilde{AS}^\phi$",
-            r"Baseline $\widetilde{\Pi}^\phi$",
+            r"Baseline welfare",
+            r"Expected welfare",
+            r"Baseline local rent",
+            r"Baseline virtual profit",
         ],
         loc="lower center", ncol=4, fontsize=11, frameon=False, bbox_to_anchor=(0.5, -0.01),
     )
@@ -126,7 +127,7 @@ def plot_figure2(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Generate the thesis 3×2 welfare figure.",
+        description="Generate output1.png, the paper's welfare-decomposition figure.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument("-o", "--output", default="output1.png", help="Output PNG path")
@@ -141,7 +142,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     style = PlotStyle(fill_alpha_green=args.green_alpha, fill_alpha_red=args.red_alpha)
-    plot_figure2(
+    plot_decomposition(
         default_panel_specs(tau=args.tau, k=args.k),
         save_path=args.output,
         use_tex=not args.no_tex,

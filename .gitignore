@@ -7,10 +7,13 @@ venv/
 # Jupyter
 .ipynb_checkpoints/
 
-# Generated figures (run demo.py or figure2.py to recreate)
+# Generated figures (see README.md)
 *.png
 *.jpg
 *.jpeg
 
 # OS
 .DS_Store
+
+# Old slide crops and scratch scripts. Not part of the package.
+deprecated/
